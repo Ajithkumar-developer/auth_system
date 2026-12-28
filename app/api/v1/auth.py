@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response, status
 
 from app.core.dependencies import (
     AuthContextDep,
@@ -88,12 +88,14 @@ def _clear_refresh_cookie(response: Response, settings) -> None:
 async def register(
     payload: RegisterRequest,
     request: Request,
+    background_tasks: BackgroundTasks,
     auth_service: AuthServiceDep,
 ) -> UserResponse:
     user = await auth_service.register(
         payload,
         ip_address=get_client_ip(request),
         user_agent=get_user_agent(request),
+        background_tasks=background_tasks,
     )
     return UserResponse.from_orm_user(user)
 
@@ -228,12 +230,14 @@ async def verify_email(
 async def resend_verification(
     payload: ResendVerificationRequest,
     request: Request,
+    background_tasks: BackgroundTasks,
     auth_service: AuthServiceDep,
 ) -> MessageResponse:
     await auth_service.resend_verification(
         payload.email,
         ip_address=get_client_ip(request),
         user_agent=get_user_agent(request),
+        background_tasks=background_tasks,
     )
     return MessageResponse(
         message="If the account exists and is unverified, a verification email has been sent."
@@ -250,12 +254,14 @@ async def resend_verification(
 async def forgot_password(
     payload: ForgotPasswordRequest,
     request: Request,
+    background_tasks: BackgroundTasks,
     auth_service: AuthServiceDep,
 ) -> MessageResponse:
     await auth_service.forgot_password(
         payload.email,
         ip_address=get_client_ip(request),
         user_agent=get_user_agent(request),
+        background_tasks=background_tasks,
     )
     return MessageResponse(
         message="If an account matches that email, a password reset link has been sent."
@@ -271,11 +277,13 @@ async def forgot_password(
 async def reset_password(
     payload: ResetPasswordRequest,
     request: Request,
+    background_tasks: BackgroundTasks,
     auth_service: AuthServiceDep,
 ) -> MessageResponse:
     await auth_service.reset_password(
         payload,
         ip_address=get_client_ip(request),
         user_agent=get_user_agent(request),
+        background_tasks=background_tasks,
     )
     return MessageResponse(message="Password has been reset successfully. Please sign in again.")

@@ -39,7 +39,7 @@ services:
     container_name: auth_api
     restart: unless-stopped
     env_file:
-      - .env.example
+      - .env
     environment:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-auth_db}
       REDIS_URL: redis://:${REDIS_PASSWORD:-redis_dev_password}@redis:6379/0

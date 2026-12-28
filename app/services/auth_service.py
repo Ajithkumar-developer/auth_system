@@ -4,6 +4,7 @@ import asyncio
 import uuid
 from datetime import timedelta
 
+from fastapi import BackgroundTasks
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -60,6 +61,7 @@ class AuthService:
         *,
         ip_address: str | None = None,
         user_agent: str | None = None,
+        background_tasks: BackgroundTasks | None = None,
     ) -> User:
         if await self.users.email_exists(payload.email):
             await self.audit.log(
@@ -102,6 +104,7 @@ class AuthService:
             to_email=user.email,
             name=user.name,
             token=raw_token,
+            background_tasks=background_tasks,
         )
 
         refreshed = await self.users.get_by_id_with_roles(user.id)
@@ -307,6 +310,7 @@ class AuthService:
         *,
         ip_address: str | None = None,
         user_agent: str | None = None,
+        background_tasks: BackgroundTasks | None = None,
     ) -> None:
         user = await self.users.get_by_email(email, include_deleted=False)
         if user is None or user.is_verified or not user.is_active:
@@ -329,6 +333,7 @@ class AuthService:
             to_email=user.email,
             name=user.name,
             token=raw_token,
+            background_tasks=background_tasks,
         )
 
     async def forgot_password(
@@ -337,6 +342,7 @@ class AuthService:
         *,
         ip_address: str | None = None,
         user_agent: str | None = None,
+        background_tasks: BackgroundTasks | None = None,
     ) -> None:
         user = await self.users.get_by_email(email, include_deleted=False)
         if user is None or not user.is_active:
@@ -367,6 +373,7 @@ class AuthService:
             to_email=user.email,
             name=user.name,
             token=raw_token,
+            background_tasks=background_tasks,
         )
 
     async def reset_password(
@@ -375,6 +382,7 @@ class AuthService:
         *,
         ip_address: str | None = None,
         user_agent: str | None = None,
+        background_tasks: BackgroundTasks | None = None,
     ) -> None:
         now = utcnow()
         record = await self.tokens.get_password_reset_by_hash(hash_token(payload.token))
@@ -412,7 +420,11 @@ class AuthService:
         )
         await self.db.commit()
 
-        await self.email.send_password_changed_email(to_email=user.email, name=user.name)
+        await self.email.send_password_changed_email(
+            to_email=user.email,
+            name=user.name,
+            background_tasks=background_tasks,
+        )
 
     async def _create_email_verification_token(self, user_id: uuid.UUID) -> str:
         raw_token = generate_opaque_token()

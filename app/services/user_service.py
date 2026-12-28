@@ -2,6 +2,7 @@
 
 import uuid
 
+from fastapi import BackgroundTasks
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -74,6 +75,7 @@ class UserService:
         current_session_id: uuid.UUID,
         ip_address: str | None = None,
         user_agent: str | None = None,
+        background_tasks: BackgroundTasks | None = None,
     ) -> int:
         if not self.passwords.verify(payload.current_password, user.password_hash):
             await self.audit.log(
@@ -114,7 +116,11 @@ class UserService:
         )
         await self.db.commit()
 
-        await self.email.send_password_changed_email(to_email=user.email, name=user.name)
+        await self.email.send_password_changed_email(
+            to_email=user.email,
+            name=user.name,
+            background_tasks=background_tasks,
+        )
         return revoked_count
 
     async def delete_or_deactivate_account(

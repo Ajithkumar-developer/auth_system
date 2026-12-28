@@ -3,7 +3,7 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Request
 
 from app.core.dependencies import (
     AuthContextDep,
@@ -67,6 +67,7 @@ async def update_me(
 async def change_password(
     payload: ChangePasswordRequest,
     request: Request,
+    background_tasks: BackgroundTasks,
     auth: AuthContextDep,
     user_service: UserServiceDep,
 ) -> MessageResponse:
@@ -76,6 +77,7 @@ async def change_password(
         current_session_id=auth.session_id,
         ip_address=get_client_ip(request),
         user_agent=get_user_agent(request),
+        background_tasks=background_tasks,
     )
     return MessageResponse(
         message=f"Password updated successfully ({revoked} session(s) revoked)."

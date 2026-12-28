@@ -5,6 +5,8 @@ import logging
 import smtplib
 from email.message import EmailMessage as MimeEmailMessage
 
+from fastapi import BackgroundTasks
+
 from app.core.config import Settings
 from app.utils.email import (
     EmailMessage,
@@ -71,7 +73,34 @@ class EmailService:
 
         logger.info("SMTP email sent", extra={"to": message.to_email, "subject": message.subject})
 
-    async def send_verification_email(self, *, to_email: str, name: str, token: str) -> None:
+    async def send_safely(self, message: EmailMessage) -> None:
+        """Send email in background tasks, logging failures without raising unhandled errors."""
+        try:
+            await self.send(message)
+        except Exception:
+            logger.exception(
+                "Background email delivery failed",
+                extra={"to": message.to_email, "subject": message.subject},
+            )
+
+    async def _dispatch(
+        self,
+        message: EmailMessage,
+        background_tasks: BackgroundTasks | None = None,
+    ) -> None:
+        if background_tasks is not None:
+            background_tasks.add_task(self.send_safely, message)
+        else:
+            await self.send(message)
+
+    async def send_verification_email(
+        self,
+        *,
+        to_email: str,
+        name: str,
+        token: str,
+        background_tasks: BackgroundTasks | None = None,
+    ) -> None:
         msg = build_verification_email(
             to_email=to_email,
             name=name,
@@ -79,9 +108,16 @@ class EmailService:
             frontend_url=self._settings.FRONTEND_URL,
             expire_hours=self._settings.EMAIL_VERIFICATION_EXPIRE_HOURS,
         )
-        await self.send(msg)
+        await self._dispatch(msg, background_tasks)
 
-    async def send_password_reset_email(self, *, to_email: str, name: str, token: str) -> None:
+    async def send_password_reset_email(
+        self,
+        *,
+        to_email: str,
+        name: str,
+        token: str,
+        background_tasks: BackgroundTasks | None = None,
+    ) -> None:
         msg = build_password_reset_email(
             to_email=to_email,
             name=name,
@@ -89,8 +125,14 @@ class EmailService:
             frontend_url=self._settings.FRONTEND_URL,
             expire_minutes=self._settings.PASSWORD_RESET_EXPIRE_MINUTES,
         )
-        await self.send(msg)
+        await self._dispatch(msg, background_tasks)
 
-    async def send_password_changed_email(self, *, to_email: str, name: str) -> None:
+    async def send_password_changed_email(
+        self,
+        *,
+        to_email: str,
+        name: str,
+        background_tasks: BackgroundTasks | None = None,
+    ) -> None:
         msg = build_password_changed_email(to_email=to_email, name=name)
-        await self.send(msg)
+        await self._dispatch(msg, background_tasks)
