@@ -13,6 +13,7 @@ from app.db.base import utcnow
 from app.models.session import UserSession
 from app.models.user import User
 from app.repositories.session_repository import SessionRepository
+from app.repositories.token_repository import TokenRepository
 from app.repositories.user_repository import UserRepository
 from app.schemas.user import ChangePasswordRequest, UpdateProfileRequest
 from app.services.audit_service import AuditService
@@ -38,6 +39,7 @@ class UserService:
         self.email = email_service
         self.users = UserRepository(session)
         self.sessions = SessionRepository(session)
+        self.tokens = TokenRepository(session)
         self.token_service = TokenService(session, settings, redis_manager)
         self.audit = AuditService(session)
 
@@ -153,6 +155,9 @@ class UserService:
             await self.users.delete(user)
             await self.db.commit()
             return "Account permanently deleted."
+
+        await self.tokens.invalidate_user_verification_tokens(user.id)
+        await self.tokens.invalidate_user_password_reset_tokens(user.id)
 
         user.is_active = False
         user.deleted_at = utcnow()

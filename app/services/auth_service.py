@@ -63,15 +63,21 @@ class AuthService:
         user_agent: str | None = None,
         background_tasks: BackgroundTasks | None = None,
     ) -> User:
-        if await self.users.email_exists(payload.email):
+        existing_user = await self.users.get_by_email(payload.email, include_deleted=True)
+        if existing_user is not None:
             await self.audit.log(
                 event_type="REGISTER_DUPLICATE_EMAIL",
                 status="FAILURE",
                 ip_address=ip_address,
                 user_agent=user_agent,
-                metadata={"email": payload.email},
+                metadata={"email": payload.email, "deactivated": existing_user.deleted_at is not None},
             )
             await self.db.commit()
+            if existing_user.deleted_at is not None:
+                raise ConflictError(
+                    "This email belongs to a deactivated account. Please request account reactivation.",
+                    error_code="account_deactivated",
+                )
             raise ConflictError("An account with this email address already exists.")
 
         user = User(
@@ -425,6 +431,78 @@ class AuthService:
             name=user.name,
             background_tasks=background_tasks,
         )
+
+    async def request_reactivation(
+        self,
+        email: str,
+        *,
+        ip_address: str | None = None,
+        user_agent: str | None = None,
+        background_tasks: BackgroundTasks | None = None,
+    ) -> None:
+        user = await self.users.get_by_email(email, include_deleted=True)
+        # Only self-deactivated/soft-deleted accounts (deleted_at is set) may self-reactivate.
+        # Active accounts and admin-suspended accounts (is_active=False, deleted_at=None) are ignored.
+        if user is None or user.deleted_at is None:
+            return
+
+        await self.tokens.invalidate_user_verification_tokens(user.id)
+        raw_token = await self._create_email_verification_token(user.id)
+
+        await self.audit.log(
+            event_type="REACTIVATION_REQUESTED",
+            user_id=user.id,
+            status="SUCCESS",
+            ip_address=ip_address,
+            user_agent=user_agent,
+        )
+        await self.db.commit()
+
+        await self.email.send_reactivation_email(
+            to_email=user.email,
+            name=user.name,
+            token=raw_token,
+            background_tasks=background_tasks,
+        )
+
+    async def confirm_reactivation(
+        self,
+        raw_token: str,
+        *,
+        ip_address: str | None = None,
+        user_agent: str | None = None,
+    ) -> User:
+        record = await self.tokens.get_email_verification_by_hash(hash_token(raw_token))
+        now = utcnow()
+        if record is None or record.used_at is not None:
+            raise BadRequestError("Invalid or already used reactivation token.")
+
+        expires_at = ensure_utc(record.expires_at)
+        if expires_at is None or expires_at <= now:
+            raise BadRequestError("Reactivation token has expired.")
+
+        user = await self.users.get_by_id_with_roles(record.user_id)
+        if user is None or user.deleted_at is None:
+            raise BadRequestError("Account is not eligible for reactivation.")
+
+        record.used_at = now
+        user.is_active = True
+        user.deleted_at = None
+        user.is_verified = True
+        user.verified_at = user.verified_at or now
+        user.failed_login_attempts = 0
+        user.locked_until = None
+        await self.tokens.invalidate_user_verification_tokens(user.id)
+
+        await self.audit.log(
+            event_type="ACCOUNT_REACTIVATED",
+            user_id=user.id,
+            status="SUCCESS",
+            ip_address=ip_address,
+            user_agent=user_agent,
+        )
+        await self.db.commit()
+        return user
 
     async def _create_email_verification_token(self, user_id: uuid.UUID) -> str:
         raw_token = generate_opaque_token()

@@ -81,3 +81,16 @@ class ResetPasswordRequest(BaseModel):
             min_length=settings.MIN_PASSWORD_LENGTH,
             max_length=settings.MAX_PASSWORD_LENGTH,
         )
+
+
+class ReactivateRequest(BaseModel):
+    email: str = Field(..., max_length=255)
+
+    @field_validator("email")
+    @classmethod
+    def check_email(cls, value: str) -> str:
+        return normalize_and_validate_email(value)
+
+
+class ReactivateConfirmRequest(BaseModel):
+    token: str = Field(..., min_length=16, max_length=512)

@@ -124,3 +124,79 @@ async def test_deactivate_own_account(harness: AppHarness, auth_headers) -> None
         json={"email": "bye@example.com", "password": STRONG_PASSWORD},
     )
     assert login_resp.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_reactivate_deactivated_account_flow(harness: AppHarness, auth_headers) -> None:
+    from app.core.rbac import RoleName
+    from tests.conftest import extract_token_from_email
+
+    await harness.register_and_verify(email="restore@example.com")
+    tokens = await harness.login(email="restore@example.com")
+
+    # Deactivate account
+    deact = await harness.client.delete(
+        "/api/v1/users/me", headers=auth_headers(tokens["access_token"])
+    )
+    assert deact.status_code == 200
+
+    # Re-registering gives a clear account_deactivated 409 error
+    dup = await harness.client.post(
+        "/api/v1/auth/register",
+        json={"name": "Restore Again", "email": "restore@example.com", "password": STRONG_PASSWORD},
+    )
+    assert dup.status_code == 409
+    assert dup.json()["error_code"] == "account_deactivated"
+
+    # Anti-enumeration: unknown email returns 202 and sends no email
+    harness.app.state.email_service.clear_outbox()
+    unknown_req = await harness.client.post(
+        "/api/v1/auth/reactivate/request", json={"email": "unknown@example.com"}
+    )
+    assert unknown_req.status_code == 202
+    assert len(harness.outbox) == 0
+
+    # Deactivated user receives a single-use reactivation email
+    req = await harness.client.post(
+        "/api/v1/auth/reactivate/request", json={"email": "restore@example.com"}
+    )
+    assert req.status_code == 202
+    assert len(harness.outbox) == 1
+    reactivate_token = extract_token_from_email(harness.outbox[0].text_body)
+
+    # Confirm reactivation succeeds
+    confirm = await harness.client.post(
+        "/api/v1/auth/reactivate/confirm", json={"token": reactivate_token}
+    )
+    assert confirm.status_code == 200
+
+    # Token is single-use
+    reused = await harness.client.post(
+        "/api/v1/auth/reactivate/confirm", json={"token": reactivate_token}
+    )
+    assert reused.status_code == 400
+
+    # Can log in again with original credentials
+    new_tokens = await harness.login(email="restore@example.com")
+    assert (
+        await harness.client.get(
+            "/api/v1/users/me", headers=auth_headers(new_tokens["access_token"])
+        )
+    ).status_code == 200
+
+    # Admin-suspended account (is_active=False, deleted_at=None) CANNOT self-reactivate
+    suspended = await harness.register_and_verify(email="suspended@example.com")
+    _, admin_tokens = await harness.create_user_with_role(
+        name="Admin One", email="adminreact@example.com", role=RoleName.ADMIN
+    )
+    await harness.client.patch(
+        f"/api/v1/admin/users/{suspended['id']}",
+        headers=auth_headers(admin_tokens["access_token"]),
+        json={"is_active": False},
+    )
+    harness.app.state.email_service.clear_outbox()
+    sus_req = await harness.client.post(
+        "/api/v1/auth/reactivate/request", json={"email": "suspended@example.com"}
+    )
+    assert sus_req.status_code == 202
+    assert len(harness.outbox) == 0

@@ -14,6 +14,8 @@ from app.middleware.rate_limit import rate_limit_dependency
 from app.schemas.auth import (
     ForgotPasswordRequest,
     LoginRequest,
+    ReactivateConfirmRequest,
+    ReactivateRequest,
     RegisterRequest,
     ResendVerificationRequest,
     ResetPasswordRequest,
@@ -287,3 +289,46 @@ async def reset_password(
         background_tasks=background_tasks,
     )
     return MessageResponse(message="Password has been reset successfully. Please sign in again.")
+
+
+@router.post(
+    "/reactivate/request",
+    response_model=MessageResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Request an email link to reactivate a deactivated account",
+    dependencies=[Depends(reset_rate_limit)],
+)
+async def request_reactivation(
+    payload: ReactivateRequest,
+    request: Request,
+    background_tasks: BackgroundTasks,
+    auth_service: AuthServiceDep,
+) -> MessageResponse:
+    await auth_service.request_reactivation(
+        payload.email,
+        ip_address=get_client_ip(request),
+        user_agent=get_user_agent(request),
+        background_tasks=background_tasks,
+    )
+    return MessageResponse(
+        message="If a deactivated account matches that email, a reactivation link has been sent."
+    )
+
+
+@router.post(
+    "/reactivate/confirm",
+    response_model=MessageResponse,
+    summary="Reactivate a deactivated account using a single-use email token",
+    dependencies=[Depends(reset_rate_limit)],
+)
+async def confirm_reactivation(
+    payload: ReactivateConfirmRequest,
+    request: Request,
+    auth_service: AuthServiceDep,
+) -> MessageResponse:
+    await auth_service.confirm_reactivation(
+        payload.token,
+        ip_address=get_client_ip(request),
+        user_agent=get_user_agent(request),
+    )
+    return MessageResponse(message="Account reactivated successfully. You can now sign in.")

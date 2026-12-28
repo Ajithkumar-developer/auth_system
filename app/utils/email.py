@@ -87,3 +87,33 @@ def build_password_changed_email(*, to_email: str, name: str) -> EmailMessage:
         f"<p>If this was not you, please reset your password immediately and contact support.</p>"
     )
     return EmailMessage(to_email=to_email, subject=subject, text_body=text_body, html_body=html_body)
+
+
+def build_reactivation_email(
+    *,
+    to_email: str,
+    name: str,
+    token: str,
+    frontend_url: str,
+    expire_hours: int,
+) -> EmailMessage:
+    safe_name = html.escape(name)
+    reactivate_url = f"{frontend_url.rstrip('/')}/reactivate?token={token}"
+    safe_url = html.escape(reactivate_url)
+    subject = "Reactivate your account"
+    text_body = (
+        f"Hello {name},\n\n"
+        f"We received a request to reactivate your deactivated account. Use the link below:\n"
+        f"{reactivate_url}\n\n"
+        f"Or use this reactivation token directly: {token}\n\n"
+        f"This single-use link expires in {expire_hours} hours. "
+        f"If you did not request this, you can safely ignore this email."
+    )
+    html_body = (
+        f"<p>Hello {safe_name},</p>"
+        f"<p>We received a request to reactivate your deactivated account. Click below to restore it:</p>"
+        f'<p><a href="{safe_url}">Reactivate Account</a></p>'
+        f"<p>This single-use link expires in {expire_hours} hours.</p>"
+        f"<p>If you did not request this, you can safely ignore this email.</p>"
+    )
+    return EmailMessage(to_email=to_email, subject=subject, text_body=text_body, html_body=html_body)

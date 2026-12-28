@@ -12,6 +12,7 @@ from app.utils.email import (
     EmailMessage,
     build_password_changed_email,
     build_password_reset_email,
+    build_reactivation_email,
     build_verification_email,
 )
 
@@ -135,4 +136,21 @@ class EmailService:
         background_tasks: BackgroundTasks | None = None,
     ) -> None:
         msg = build_password_changed_email(to_email=to_email, name=name)
+        await self._dispatch(msg, background_tasks)
+
+    async def send_reactivation_email(
+        self,
+        *,
+        to_email: str,
+        name: str,
+        token: str,
+        background_tasks: BackgroundTasks | None = None,
+    ) -> None:
+        msg = build_reactivation_email(
+            to_email=to_email,
+            name=name,
+            token=token,
+            frontend_url=self._settings.FRONTEND_URL,
+            expire_hours=self._settings.EMAIL_VERIFICATION_EXPIRE_HOURS,
+        )
         await self._dispatch(msg, background_tasks)
