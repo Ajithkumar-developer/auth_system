@@ -182,6 +182,11 @@ class Settings(BaseSettings):
     def validate_database_url(cls, value: str) -> str:
         if not value:
             raise ValueError("DATABASE_URL must not be empty.")
+        # Railway/Render/Heroku supply postgres:// or postgresql:// without async driver
+        if value.startswith("postgres://"):
+            return value.replace("postgres://", "postgresql+asyncpg://", 1)
+        if value.startswith("postgresql://"):
+            return value.replace("postgresql://", "postgresql+asyncpg://", 1)
         return value
 
     @model_validator(mode="after")
