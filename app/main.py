@@ -145,9 +145,9 @@ def create_app(
             "PostgreSQL, SQLAlchemy 2.0 (async), Alembic, Pydantic v2, Argon2id, JWT, "
             "refresh token rotation with reuse detection, RBAC/PBAC, and Redis."
         ),
-        docs_url="/docs" if cfg.ENVIRONMENT != "production" else None,
-        redoc_url="/redoc" if cfg.ENVIRONMENT != "production" else None,
-        openapi_url="/openapi.json" if cfg.ENVIRONMENT != "production" else None,
+        docs_url="/docs" if cfg.docs_enabled else None,
+        redoc_url="/redoc" if cfg.docs_enabled else None,
+        openapi_url="/openapi.json" if cfg.docs_enabled else None,
         lifespan=lifespan,
     )
 

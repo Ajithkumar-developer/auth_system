@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     APP_VERSION: str = "1.0.0"
     ENVIRONMENT: Literal["development", "testing", "staging", "production"] = "development"
     DEBUG: bool = False
+    ENABLE_DOCS: bool | None = None  # Defaults to False in production, True otherwise
     API_V1_PREFIX: str = "/api/v1"
     FRONTEND_URL: str = "http://localhost:3000"
     ALLOWED_HOSTS: list[str] = Field(default_factory=lambda: ["*"])
@@ -235,6 +236,12 @@ class Settings(BaseSettings):
     @property
     def is_sqlite(self) -> bool:
         return self.DATABASE_URL.startswith("sqlite")
+
+    @property
+    def docs_enabled(self) -> bool:
+        if self.ENABLE_DOCS is not None:
+            return self.ENABLE_DOCS
+        return self.ENVIRONMENT != "production"
 
 
 @lru_cache
