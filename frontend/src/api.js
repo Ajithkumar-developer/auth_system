@@ -196,6 +196,8 @@ export const authApi = {
   updateMe: (payload) => apiRequest("/users/me", { method: "PUT", body: payload, auth: true }),
   changePassword: (payload) =>
     apiRequest("/users/change-password", { method: "POST", body: payload, auth: true }),
+  setPassword: (payload) =>
+    apiRequest("/users/set-password", { method: "POST", body: payload, auth: true }),
   deleteMe: (payload) => apiRequest("/users/me", { method: "DELETE", body: payload, auth: true }),
   listSessions: () => apiRequest("/users/me/sessions", { auth: true }),
   revokeSession: (sessionId) =>

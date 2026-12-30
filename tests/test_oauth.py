@@ -598,3 +598,54 @@ async def test_cannot_unlink_only_auth_method_for_oauth_only_user(oauth_env, aut
     unlink = await harness.client.delete("/api/v1/auth/oauth/google/unlink", headers=headers)
     assert unlink.status_code == 400
     assert unlink.json()["error_code"] == "cannot_unlink_only_auth_method"
+
+
+@pytest.mark.asyncio
+async def test_oauth_only_user_can_set_password_and_login_with_email(
+    oauth_env, auth_headers
+) -> None:
+    harness, mock_state = oauth_env
+    cb, _ = await _start_and_callback(harness, mock_state, "google")
+    assert cb.status_code == 200
+    headers = auth_headers(cb.json()["access_token"])
+
+    # Initially has_password is False and password login fails
+    me_before = await harness.client.get("/api/v1/users/me", headers=headers)
+    assert me_before.status_code == 200
+    assert me_before.json()["has_password"] is False
+
+    no_pw_login = await harness.client.post(
+        "/api/v1/auth/login",
+        json={"email": "oauth.user@example.com", "password": STRONG_PASSWORD},
+    )
+    assert no_pw_login.status_code == 401
+
+    # Set password directly while authenticated via OAuth
+    set_pw = await harness.client.post(
+        "/api/v1/users/set-password",
+        headers=headers,
+        json={"new_password": STRONG_PASSWORD},
+    )
+    assert set_pw.status_code == 200
+
+    # Calling set-password a second time is blocked (must use change-password)
+    set_again = await harness.client.post(
+        "/api/v1/users/set-password",
+        headers=headers,
+        json={"new_password": "AnotherPassword!2027"},
+    )
+    assert set_again.status_code == 400
+    assert set_again.json()["error_code"] == "password_already_set"
+
+    # has_password is now True, email/password login works, and OAuth can be safely unlinked
+    me_after = await harness.client.get("/api/v1/users/me", headers=headers)
+    assert me_after.json()["has_password"] is True
+
+    pw_login = await harness.client.post(
+        "/api/v1/auth/login",
+        json={"email": "oauth.user@example.com", "password": STRONG_PASSWORD},
+    )
+    assert pw_login.status_code == 200
+
+    unlink = await harness.client.delete("/api/v1/auth/oauth/google/unlink", headers=headers)
+    assert unlink.status_code == 200

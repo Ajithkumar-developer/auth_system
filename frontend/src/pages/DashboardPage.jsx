@@ -103,6 +103,20 @@ export default function DashboardPage({ navigate }) {
     }
   };
 
+  const handleSetPassword = async (e) => {
+    e.preventDefault();
+    setPwMsg(null);
+    setPwErr(null);
+    try {
+      const res = await authApi.setPassword({ new_password: newPassword });
+      setPwMsg(res.message);
+      setNewPassword("");
+      await refreshUser();
+    } catch (err) {
+      setPwErr(err.message);
+    }
+  };
+
   const handleLinkOAuth = async (provider) => {
     setOauthErr(null);
     setOauthMsg(null);
@@ -243,36 +257,64 @@ export default function DashboardPage({ navigate }) {
           </form>
         </section>
 
-        {/* Change Password */}
+        {/* Set or Change Password */}
         <section className="panel">
-          <h2>Change password</h2>
-          <p className="panel-desc">
-            Changing your password revokes all active sessions across devices for safety.
-          </p>
-          <Alert type="success">{pwMsg}</Alert>
-          <Alert type="error">{pwErr}</Alert>
-          <form onSubmit={handleChangePassword}>
-            <PasswordInput
-              id="cp-current"
-              label="Current password"
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              autoComplete="current-password"
-            />
-            <PasswordInput
-              id="cp-new"
-              label="New password"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              autoComplete="new-password"
-            />
-            <PasswordStrengthMeter password={newPassword} />
-            <div style={{ marginTop: "1rem" }}>
-              <button type="submit" className="btn btn-primary btn-sm">
-                Update password
-              </button>
-            </div>
-          </form>
+          {user?.has_password === false ? (
+            <>
+              <h2>Set a password</h2>
+              <p className="panel-desc">
+                Your account uses OAuth sign-in only. Add a password so you can also sign in with email and password.
+              </p>
+              <Alert type="success">{pwMsg}</Alert>
+              <Alert type="error">{pwErr}</Alert>
+              <form onSubmit={handleSetPassword}>
+                <PasswordInput
+                  id="sp-new"
+                  label="New password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  autoComplete="new-password"
+                />
+                <PasswordStrengthMeter password={newPassword} />
+                <div style={{ marginTop: "1rem" }}>
+                  <button type="submit" className="btn btn-primary btn-sm">
+                    Set password
+                  </button>
+                </div>
+              </form>
+            </>
+          ) : (
+            <>
+              <h2>Change password</h2>
+              <p className="panel-desc">
+                Changing your password revokes all active sessions across devices for safety.
+              </p>
+              <Alert type="success">{pwMsg}</Alert>
+              <Alert type="error">{pwErr}</Alert>
+              <form onSubmit={handleChangePassword}>
+                <PasswordInput
+                  id="cp-current"
+                  label="Current password"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  autoComplete="current-password"
+                />
+                <PasswordInput
+                  id="cp-new"
+                  label="New password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  autoComplete="new-password"
+                />
+                <PasswordStrengthMeter password={newPassword} />
+                <div style={{ marginTop: "1rem" }}>
+                  <button type="submit" className="btn btn-primary btn-sm">
+                    Update password
+                  </button>
+                </div>
+              </form>
+            </>
+          )}
         </section>
       </div>
 

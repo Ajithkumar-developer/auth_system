@@ -16,6 +16,7 @@ from app.schemas.token import SessionResponse
 from app.schemas.user import (
     ChangePasswordRequest,
     DeleteAccountRequest,
+    SetPasswordRequest,
     UpdateProfileRequest,
     UserResponse,
 )
@@ -81,6 +82,31 @@ async def change_password(
     )
     return MessageResponse(
         message=f"Password updated successfully ({revoked} session(s) revoked)."
+    )
+
+
+@router.post(
+    "/set-password",
+    response_model=MessageResponse,
+    summary="Set a password for an OAuth-only account that has no password yet",
+    dependencies=[Depends(require_permissions(PermissionCode.PROFILE_UPDATE))],
+)
+async def set_password(
+    payload: SetPasswordRequest,
+    request: Request,
+    background_tasks: BackgroundTasks,
+    auth: AuthContextDep,
+    user_service: UserServiceDep,
+) -> MessageResponse:
+    await user_service.set_password(
+        auth.user,
+        payload,
+        ip_address=get_client_ip(request),
+        user_agent=get_user_agent(request),
+        background_tasks=background_tasks,
+    )
+    return MessageResponse(
+        message="Password set successfully. You can now sign in with your email and password."
     )
 
 

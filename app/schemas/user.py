@@ -19,6 +19,7 @@ class UserResponse(BaseModel):
     email: str
     is_active: bool
     is_verified: bool
+    has_password: bool = True
     verified_at: datetime | None = None
     roles: list[str] = Field(default_factory=list)
     permissions: list[str] = Field(default_factory=list)
@@ -34,6 +35,7 @@ class UserResponse(BaseModel):
             email=user.email,
             is_active=user.is_active,
             is_verified=user.is_verified,
+            has_password=bool(user.password_hash),
             verified_at=user.verified_at,
             roles=user.role_names,
             permissions=user.permission_codes,
@@ -56,6 +58,20 @@ class UpdateProfileRequest(BaseModel):
 
 class ChangePasswordRequest(BaseModel):
     current_password: str = Field(..., min_length=1, max_length=128)
+    new_password: str = Field(..., min_length=8, max_length=128)
+
+    @field_validator("new_password")
+    @classmethod
+    def check_new_password(cls, value: str) -> str:
+        settings = get_settings()
+        return validate_password_strength(
+            value,
+            min_length=settings.MIN_PASSWORD_LENGTH,
+            max_length=settings.MAX_PASSWORD_LENGTH,
+        )
+
+
+class SetPasswordRequest(BaseModel):
     new_password: str = Field(..., min_length=8, max_length=128)
 
     @field_validator("new_password")

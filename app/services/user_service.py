@@ -15,7 +15,7 @@ from app.models.user import User
 from app.repositories.session_repository import SessionRepository
 from app.repositories.token_repository import TokenRepository
 from app.repositories.user_repository import UserRepository
-from app.schemas.user import ChangePasswordRequest, UpdateProfileRequest
+from app.schemas.user import ChangePasswordRequest, SetPasswordRequest, UpdateProfileRequest
 from app.services.audit_service import AuditService
 from app.services.email_service import EmailService
 from app.services.token_service import TokenService
@@ -129,6 +129,46 @@ class UserService:
             background_tasks=background_tasks,
         )
         return revoked_count
+
+    async def set_password(
+        self,
+        user: User,
+        payload: SetPasswordRequest,
+        *,
+        ip_address: str | None = None,
+        user_agent: str | None = None,
+        background_tasks: BackgroundTasks | None = None,
+    ) -> None:
+        """Allow an authenticated OAuth-only user (no password yet) to configure a password."""
+        if user.password_hash is not None:
+            raise BadRequestError(
+                "Password sign-in is already configured. Use change-password instead.",
+                error_code="password_already_set",
+            )
+        if not user.is_verified:
+            raise BadRequestError(
+                "Please verify your email address before setting a password.",
+                error_code="email_not_verified",
+            )
+
+        now = utcnow()
+        user.password_hash = self.passwords.hash(payload.new_password)
+        user.password_changed_at = now
+
+        await self.audit.log(
+            event_type="PASSWORD_SET",
+            user_id=user.id,
+            status="SUCCESS",
+            ip_address=ip_address,
+            user_agent=user_agent,
+        )
+        await self.db.commit()
+
+        await self.email.send_password_changed_email(
+            to_email=user.email,
+            name=user.name,
+            background_tasks=background_tasks,
+        )
 
     async def delete_or_deactivate_account(
         self,
