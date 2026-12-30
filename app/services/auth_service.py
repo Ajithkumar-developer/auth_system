@@ -156,7 +156,9 @@ class AuthService:
                 details={"retry_after_seconds": remaining},
             )
 
-        if not self.passwords.verify(payload.password, user.password_hash):
+        if not user.password_hash or not self.passwords.verify(payload.password, user.password_hash):
+            if not user.password_hash:
+                self.passwords.verify_dummy(payload.password)
             await self._handle_failed_login(user, ip_address=ip_address, user_agent=user_agent)
             if self.settings.PROGRESSIVE_DELAY_ENABLED and self.settings.PROGRESSIVE_DELAY_BASE_SECONDS > 0:
                 delay = min(

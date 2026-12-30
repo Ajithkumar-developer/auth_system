@@ -75,6 +75,19 @@ uvicorn app.main:app --reload
 | `POST` | `/forgot-password` | Request password reset link (enumeration-safe) |
 | `POST` | `/reset-password` | Reset password and revoke all sessions |
 
+### OAuth 2.0 / OpenID Connect (`/api/v1/auth/oauth`)
+Supports **Google** (OIDC), **GitHub** (OAuth 2.0), **Microsoft Entra ID** (OIDC), and **Generic OIDC** providers with Authorization Code Flow + PKCE (`S256`), single-use Redis `state`, OIDC `nonce`, JWKS ID token verification, explicit account linking (no automatic email merging), and optional token revocation on unlink.
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/{provider}/login` | Redirect (`302`) to provider authorization URL (or `?redirect=false` for JSON) |
+| `GET` | `/{provider}/callback` | Validate state/PKCE/nonce/ID token, issue app tokens or complete link |
+| `GET` | `/accounts` | List OAuth/OIDC identities linked to current user |
+| `POST` | `/{provider}/link` | Start explicit account linking for authenticated user |
+| `DELETE` | `/{provider}/unlink` | Unlink provider (attempts revocation; blocks removing sole auth method) |
+
+Configure providers via `OAUTH_GOOGLE_*`, `OAUTH_GITHUB_*`, `OAUTH_MICROSOFT_*`, and `OAUTH_OIDC_*` variables in `.env` (see `.env.example`).
+
 ### Users (`/api/v1/users`)
 | Method | Endpoint | Description |
 |---|---|---|

@@ -26,8 +26,13 @@ _SENSITIVE_KEYS = frozenset(
         "cookie",
         "set-cookie",
         "secret",
+        "client_secret",
         "jwt_secret_key",
         "smtp_password",
+        "id_token",
+        "code",
+        "code_verifier",
+        "provider_token",
     }
 )
 

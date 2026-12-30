@@ -123,7 +123,49 @@ class Settings(BaseSettings):
     LOG_LEVEL: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     LOG_FORMAT: Literal["json", "text"] = "json"
 
-    @field_validator("CORS_ORIGINS", "ALLOWED_HOSTS", "CORS_ALLOW_METHODS", "CORS_ALLOW_HEADERS", mode="before")
+    # ============================================================
+    # OAuth 2.0 / OpenID Connect Settings
+    # ============================================================
+    OAUTH_STATE_EXPIRE_SECONDS: int = 600
+    OAUTH_HTTP_TIMEOUT_SECONDS: float = 10.0
+    OAUTH_ALLOWED_REDIRECT_ORIGINS: list[str] = Field(default_factory=list)
+    OAUTH_DEFAULT_REDIRECT_PATH: str = "/oauth/callback"
+    OAUTH_STORE_REVOCATION_TOKENS: bool = True
+    OAUTH_CALLBACK_BASE_URL: str | None = None
+
+    # Google (OIDC)
+    OAUTH_GOOGLE_CLIENT_ID: str | None = None
+    OAUTH_GOOGLE_CLIENT_SECRET: str | None = None
+    OAUTH_GOOGLE_REDIRECT_URI: str | None = None
+
+    # GitHub (OAuth 2.0)
+    OAUTH_GITHUB_CLIENT_ID: str | None = None
+    OAUTH_GITHUB_CLIENT_SECRET: str | None = None
+    OAUTH_GITHUB_REDIRECT_URI: str | None = None
+
+    # Microsoft Entra ID (OIDC)
+    OAUTH_MICROSOFT_CLIENT_ID: str | None = None
+    OAUTH_MICROSOFT_CLIENT_SECRET: str | None = None
+    OAUTH_MICROSOFT_TENANT_ID: str = "common"
+    OAUTH_MICROSOFT_REDIRECT_URI: str | None = None
+
+    # Generic OpenID Connect Provider
+    OAUTH_OIDC_PROVIDER_NAME: str = "oidc"
+    OAUTH_OIDC_CLIENT_ID: str | None = None
+    OAUTH_OIDC_CLIENT_SECRET: str | None = None
+    OAUTH_OIDC_ISSUER_URL: str | None = None
+    OAUTH_OIDC_REDIRECT_URI: str | None = None
+    OAUTH_OIDC_SCOPES: str = "openid email profile"
+    OAUTH_OIDC_USE_PKCE: bool = True
+
+    @field_validator(
+        "CORS_ORIGINS",
+        "ALLOWED_HOSTS",
+        "CORS_ALLOW_METHODS",
+        "CORS_ALLOW_HEADERS",
+        "OAUTH_ALLOWED_REDIRECT_ORIGINS",
+        mode="before",
+    )
     @classmethod
     def parse_str_list(cls, value: str | list[str]) -> list[str]:
         if isinstance(value, str):

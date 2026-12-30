@@ -79,6 +79,11 @@ class UserService:
         user_agent: str | None = None,
         background_tasks: BackgroundTasks | None = None,
     ) -> int:
+        if not user.password_hash:
+            raise BadRequestError(
+                "Password sign-in is not configured for this account. Sign in with a linked OAuth provider."
+            )
+
         if not self.passwords.verify(payload.current_password, user.password_hash):
             await self.audit.log(
                 event_type="PASSWORD_CHANGE_FAILED",
@@ -134,7 +139,9 @@ class UserService:
         ip_address: str | None = None,
         user_agent: str | None = None,
     ) -> str:
-        if password is not None and not self.passwords.verify(password, user.password_hash):
+        if password is not None and (
+            not user.password_hash or not self.passwords.verify(password, user.password_hash)
+        ):
             raise AuthenticationError("Password confirmation failed.")
 
         await self.token_service.revoke_all_user_sessions(

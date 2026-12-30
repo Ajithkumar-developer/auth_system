@@ -19,6 +19,7 @@ from app.db.seed import seed_bootstrap_superuser, seed_roles_and_permissions
 from app.middleware.rate_limit import RateLimitMiddleware
 from app.middleware.request_id import RequestIDMiddleware
 from app.middleware.security_headers import SecurityHeadersMiddleware
+from app.oauth.registry import build_default_registry
 from app.services.email_service import EmailService
 
 logger = logging.getLogger(__name__)
@@ -93,6 +94,7 @@ def create_app(
         redis_manager = RedisManager(cfg)
         password_service = create_password_service(cfg)
         email_service = EmailService(cfg)
+        oauth_registry = build_default_registry(cfg)
 
         app.state.settings = cfg
         app.state.engine = engine
@@ -100,6 +102,7 @@ def create_app(
         app.state.redis_manager = redis_manager
         app.state.password_service = password_service
         app.state.email_service = email_service
+        app.state.oauth_registry = oauth_registry
 
         await redis_manager.connect()
 

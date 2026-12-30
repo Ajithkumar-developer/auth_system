@@ -20,11 +20,13 @@ from app.core.rbac import PermissionCode, RoleName
 from app.core.redis import RedisManager
 from app.core.security import PasswordService, decode_access_token
 from app.models.user import User
+from app.oauth.registry import OAuthProviderRegistry
 from app.repositories.session_repository import SessionRepository
 from app.repositories.user_repository import UserRepository
 from app.services.admin_service import AdminService
 from app.services.auth_service import AuthService
 from app.services.email_service import EmailService
+from app.services.oauth_service import OAuthService
 from app.services.token_service import TokenService
 from app.services.user_service import UserService
 
@@ -58,6 +60,10 @@ def get_email_service(request: Request) -> EmailService:
     return request.app.state.email_service
 
 
+def get_oauth_registry(request: Request) -> OAuthProviderRegistry:
+    return request.app.state.oauth_registry
+
+
 async def get_db(request: Request) -> AsyncGenerator[AsyncSession, None]:
     session_factory = request.app.state.session_factory
     async with session_factory() as session:
@@ -72,6 +78,7 @@ SettingsDep = Annotated[Settings, Depends(get_app_settings)]
 RedisDep = Annotated[RedisManager, Depends(get_redis_manager)]
 PasswordServiceDep = Annotated[PasswordService, Depends(get_password_service)]
 EmailServiceDep = Annotated[EmailService, Depends(get_email_service)]
+OAuthRegistryDep = Annotated[OAuthProviderRegistry, Depends(get_oauth_registry)]
 DBSessionDep = Annotated[AsyncSession, Depends(get_db)]
 
 
@@ -109,6 +116,15 @@ def get_admin_service(
     redis_manager: RedisDep,
 ) -> AdminService:
     return AdminService(db, settings, redis_manager)
+
+
+def get_oauth_service(
+    db: DBSessionDep,
+    settings: SettingsDep,
+    redis_manager: RedisDep,
+    registry: OAuthRegistryDep,
+) -> OAuthService:
+    return OAuthService(db, settings, redis_manager, registry)
 
 
 async def get_auth_context(
