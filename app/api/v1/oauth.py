@@ -77,9 +77,9 @@ async def oauth_callback(
     state: str | None = Query(default=None),
     error: str | None = Query(default=None),
     error_description: str | None = Query(default=None),
-    redirect: bool = Query(
-        default=False,
-        description="Redirect back to validated frontend redirect_uri when set.",
+    redirect: bool | None = Query(
+        default=None,
+        description="Redirect to validated frontend redirect_uri (defaults to true when redirect_uri was supplied).",
     ),
 ):
     result = await oauth_service.handle_callback(
@@ -92,9 +92,11 @@ async def oauth_callback(
         user_agent=get_user_agent(request),
     )
 
+    should_redirect = redirect if redirect is not None else bool(result.frontend_redirect_url)
+
     if result.mode == "link":
         assert result.linked_account is not None
-        if redirect and result.frontend_redirect_url:
+        if should_redirect and result.frontend_redirect_url:
             target = oauth_service.build_link_redirect_url(
                 result.frontend_redirect_url, result.provider
             )
@@ -105,7 +107,7 @@ async def oauth_callback(
         )
 
     assert result.token_response is not None
-    if redirect and result.frontend_redirect_url:
+    if should_redirect and result.frontend_redirect_url:
         target = oauth_service.build_login_redirect_url(
             result.frontend_redirect_url, result.token_response
         )

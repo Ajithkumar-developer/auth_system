@@ -108,6 +108,18 @@ Configure providers via `OAUTH_GOOGLE_*`, `OAUTH_GITHUB_*`, `OAUTH_MICROSOFT_*`,
 | `PATCH` | `/users/{user_id}/role` | Replace assigned roles |
 | `GET` | `/audit-logs` | Query security and authentication audit logs |
 
+## Frontend Client (`frontend/`)
+
+A React + Vite client is included in [frontend/](frontend/) on `http://localhost:3000` (matching default `FRONTEND_URL`, `CORS_ORIGINS`, and `OAUTH_ALLOWED_REDIRECT_ORIGINS`):
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+It supports register, email verification, login (with inline resend/reactivation), forgot/reset password, Google/GitHub/Microsoft OAuth login & explicit account linking, single-flight silent refresh token rotation, active session management, and an Admin console (`users` + `audit-logs`).
+
 ## Running Tests
 
 ```bash
